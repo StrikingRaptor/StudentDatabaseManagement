@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Vault | Records</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
+</head>
+<body>
+    <!-- Toggle Button -->
+    <div class="toggle-container">
+        <div class="theme-toggle" onclick="toggleTheme()">
+            <div class="slider" id="slider">☀️</div>
+        </div>
+    </div>
+
+    <div class="vault">
+        <div class="header">
+            <h1>Student Vault</h1>
+            <div class="subtitle">Academic Records Management System</div>
+        </div>
+
+        {% if message %}
+        <div class="message">{{ message }}</div>
+        {% endif %}
+
+        <!-- FIXED Search -->
+        <div class="card">
+            <h3>🔍 Search Records</h3>
+            <form method="POST" style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+                <input type="text" name="search" placeholder="Search by name or roll number..." value="{{search_query}}" class="search-input">
+                <button class="btn" type="submit">Search</button>
+                {% if search_query %}
+                <a href="/" class="btn btn-secondary">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Add Student -->
+        <div class="card">
+            <h3>➕ New Record</h3>
+            <form method="POST">
+                <input type="hidden" name="action" value="add">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input name="name" class="input-field" placeholder="Enter student name" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Roll Number</label>
+                        <input name="roll" class="input-field" placeholder="Enter roll number" required>
+                    </div>
+                </div>
+                <div class="marks-grid">
+                    <div class="mark-item">
+                        <label>English</label>
+                        <input name="m1" type="number" min="0" max="100" class="mark-field" required>
+                    </div>
+                    <div class="mark-item">
+                        <label>Physics</label>
+                        <input name="m2" type="number" min="0" max="100" class="mark-field" required>
+                    </div>
+                    <div class="mark-item">
+                        <label>Chemistry</label>
+                        <input name="m3" type="number" min="0" max="100" class="mark-field" required>
+                    </div>
+                    <div class="mark-item">
+                        <label>Mathematics</label>
+                        <input name="m4" type="number" min="0" max="100" class="mark-field" required>
+                    </div>
+                    <div class="mark-item">
+                        <label>Computer</label>
+                        <input name="m5" type="number" min="0" max="100" class="mark-field" required>
+                    </div>
+                </div>
+                <button class="btn" style="width: 100%; padding: 16px; font-size: 18px;">Add Student Record</button>
+            </form>
+        </div>
+
+        <!-- Toppers -->
+        <div class="card">
+            <h3>🏆 Top Performers</h3>
+            <div class="toppers-grid">
+                <div class="topper-card">
+                    <div class="topper-main">👑 {{ overall_topper[0] if overall_topper else "None" }}</div>
+                    <div>{{ overall_topper[2] if overall_topper else 0 }}/500</div>
+                    <div class="topper-subtitle">Overall Topper</div>
+                </div>
+                {% for subject, topper in toppers.items() %}
+                <div class="topper-card">
+                    <div class="topper-main">{{ topper }}</div>
+                    <div class="topper-subtitle">{{ subject }} Topper</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Students Table -->
+        <div class="card">
+            <h3>📊 All Records ({{ students|length }})</h3>
+            <table>
+                <tr>
+                    <th>Name</th><th>Roll</th><th>Eng</th><th>Phy</th><th>Che</th><th>Mat</th><th>Com</th><th>Total</th><th>Avg</th><th>Grade</th><th></th>
+                </tr>
+                {% for s in students %}
+                <tr>
+                    <td>{{s[0]}}</td><td>{{s[1]}}</td><td>{{s[2]}}</td><td>{{s[3]}}</td><td>{{s[4]}}</td><td>{{s[5]}}</td><td>{{s[6]}}</td>
+                    <td><strong>{{s[7]}}</strong></td><td>{{ "%.1f"|format(s[8]) }}</td><td>{{s[9]}}</td>
+                    <td>
+                        <button class="btn btn-secondary" onclick="editStudent('{{s[0]}}','{{s[1]}}','{{s[2]}}','{{s[3]}}','{{s[4]}}','{{s[5]}}','{{s[6]}}')">Edit</button>
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="delete_roll" value="{{s[1]}}">
+                            <button type="submit" class="btn btn-secondary" onclick="return confirm('Delete {{s[0]}}?')">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+
+    <!-- FIXED Edit Modal -->
+    <div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000;">
+        <div style="background: var(--bg-secondary); margin: 50px auto; padding: 30px; width: 90%; max-width: 600px; border-radius: 16px; border: 1px solid var(--border-color);">
+            <h3 style="color: var(--accent-light); margin-bottom: 20px;">Edit Record</h3>
+            <form method="POST" id="editForm">
+                <input type="hidden" name="action" value="edit" id="edit_roll">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                    <input name="edit_name" id="edit_name" placeholder="Name" class="input-field" required>
+                    <input name="edit_m1" id="edit_m1" type="number" min="0" max="100" class="mark-field" placeholder="English" required>
+                    <input name="edit_m2" id="edit_m2" type="number" min="0" max="100" class="mark-field" placeholder="Physics" required>
+                    <input name="edit_m3" id="edit_m3" type="number" min="0" max="100" class="mark-field" placeholder="Chemistry" required>
+                    <input name="edit_m4" id="edit_m4" type="number" min="0" max="100" class="mark-field" placeholder="Maths" required>
+                    <input name="edit_m5" id="edit_m5" type="number" min="0" max="100" class="mark-field" placeholder="Computer" required>
+                </div>
+                <div style="text-align: right;">
+                    <button type="button" onclick="closeEdit()" class="btn btn-secondary" style="margin-right: 10px;">Cancel</button>
+                    <button class="btn">Update Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // FIXED Theme Toggle
+        const toggle = document.querySelector('.theme-toggle');
+        const slider = document.getElementById('slider');
+        
+        function initTheme() {
+            const currentTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            if (currentTheme === 'light') {
+                toggle.classList.add('active');
+                slider.textContent = '🌙';
+            } else {
+                slider.textContent = '☀️';
+            }
+        }
+        
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            toggle.classList.toggle('active');
+            slider.textContent = newTheme === 'light' ? '🌙' : '☀️';
+        }
+        
+        // FIXED Edit Functions
+        function editStudent(name, roll, m1, m2, m3, m4, m5) {
+            document.getElementById('editModal').style.display = 'block';
+            document.getElementById('edit_roll').value = roll;
+            document.getElementById('edit_name').value = name;
+            document.getElementById('edit_m1').value = m1;
+            document.getElementById('edit_m2').value = m2;
+            document.getElementById('edit_m3').value = m3;
+            document.getElementById('edit_m4').value = m4;
+            document.getElementById('edit_m5').value = m5;
+        }
+        
+        function closeEdit() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+        
+        // Initialize
+        initTheme();
+    </script>
+</body>
+</html>
